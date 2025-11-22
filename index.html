@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>7天睡眠與習慣優化紀錄</title>
+    <!-- 引入 Tailwind CSS 進行快速排版 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 Chart.js 製作圖表 -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- 引入 FontAwesome 圖示 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        body { font-family: 'Helvetica Neue', Arial, sans-serif; background-color: #0f172a; color: #e2e8f0; }
+        .checkbox-wrapper input:checked + div { background-color: #10b981; border-color: #10b981; }
+        .checkbox-wrapper input:checked + div i { opacity: 1; }
+        .glass-panel { background: rgba(30, 41, 59, 0.7); backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,0.1); }
+        .progress-ring__circle { transition: stroke-dashoffset 0.35s; transform: rotate(-90deg); transform-origin: 50% 50%; }
+    </style>
+</head>
+<body class="min-h-screen pb-20">
+
+    <!-- 導航與標題 -->
+    <header class="fixed top-0 w-full z-50 glass-panel shadow-lg">
+        <div class="max-w-3xl mx-auto px-4 py-4 flex justify-between items-center">
+            <div>
+                <h1 class="text-xl font-bold text-emerald-400">習慣優化紀錄</h1>
+                <p class="text-xs text-slate-400" id="currentDateDisplay">載入中...</p>
+            </div>
+            <div class="flex gap-2">
+                <button onclick="openWeeklyReview()" class="bg-blue-600 hover:bg-blue-500 text-white px-3 py-1 rounded text-sm">
+                    <i class="fas fa-clipboard-check"></i> 週檢核
+                </button>
+                <button onclick="resetData()" class="bg-slate-700 hover:bg-slate-600 text-white px-3 py-1 rounded text-sm">
+                    <i class="fas fa-trash"></i> 重置
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- 主要內容區 -->
+    <main class="max-w-3xl mx-auto mt-24 px-4">
+        
+        <!-- 狀態儀表板 -->
+        <div class="grid grid-cols-2 gap-4 mb-6">
+            <div class="glass-panel rounded-xl p-4 flex flex-col items-center justify-center">
+                <div class="relative w-24 h-24">
+                    <svg class="w-24 h-24" width="96" height="96">
+                        <circle class="text-slate-700" stroke-width="8" stroke="currentColor" fill="transparent" r="40" cx="48" cy="48"/>
+                        <circle id="progressRing" class="text-emerald-500 progress-ring__circle" stroke-width="8" stroke-linecap="round" stroke="currentColor" fill="transparent" r="40" cx="48" cy="48" stroke-dasharray="251.2" stroke-dashoffset="251.2"/>
+                    </svg>
+                    <div class="absolute top-0 left-0 w-full h-full flex items-center justify-center text-xl font-bold" id="percentageDisplay">0%</div>
+                </div>
+                <span class="text-sm mt-2 text-slate-300">今日達成率</span>
+            </div>
+            
+            <div class="glass-panel rounded-xl p-4">
+                <h3 class="text-sm text-slate-400 mb-2">模式設定</h3>
+                <div class="flex flex-col gap-3">
+                    <label class="flex items-center justify-between cursor-pointer">
+                        <span class="text-sm">今日是訓練日?</span>
+                        <div class="relative inline-block w-10 h-6 align-middle select-none transition duration-200 ease-in">
+                            <input type="checkbox" id="toggleTraining" class="toggle-checkbox absolute block w-6 h-6 rounded-full bg-white border-4 appearance-none cursor-pointer"/>
+                            <label for="toggleTraining" class="toggle-label block overflow-hidden h-6 rounded-full bg-slate-700 cursor-pointer"></label>
+                        </div>
+                    </label>
+                    <div class="text-xs text-slate-500 mt-1">
+                        補充品提示: <span id="supplementTip" class="text-yellow-400 font-bold">計算中...</span>
+                    </div>
+                    <div class="mt-1">
+                        <label class="text-xs text-slate-400">今日抽菸數</label>
+                        <div class="flex items-center gap-2 mt-1">
+                            <button onclick="adjustSmoke(-1)" class="w-6 h-6 bg-slate-600 rounded text-white">-</button>
+                            <span id="smokeCount" class="text-lg font-bold w-6 text-center">0</span>
+                            <button onclick="adjustSmoke(1)" class="w-6 h-6 bg-slate-600 rounded text-white">+</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 任務清單 -->
+        <div id="taskList" class="space-y-6">
+            <!-- 內容將由 JavaScript 動態生成 -->
+        </div>
+
+    </main>
+
+    <!-- 週檢核 Modal -->
+    <div id="reviewModal" class="fixed inset-0 bg-black bg-opacity-80 hidden z-50 flex items-center justify-center p-4">
+        <div class="bg-slate-800 rounded-xl max-w-md w-full p-6 border border-slate-700">
+            <h2 class="text-xl font-bold mb-4 text-blue-400">每週日檢核 (5分鐘)</h2>
+            <form id="weeklyForm" class="space-y-4">
+                <div class="flex items-center gap-3">
+                    <input type="checkbox" class="w-5 h-5 accent-blue-500" id="q1">
+                    <label>本週平均上床時間有固定在 11:00 嗎？</label>
+                </div>
+                <div class="flex items-center gap-3">
+                    <input type="checkbox" class="w-5 h-5 accent-blue-500" id="q2">
+                    <label>早上賴床時間有比上週少嗎？</label>
+                </div>
+                <div class="flex items-center gap-3">
+                    <input type="checkbox" class="w-5 h-5 accent-blue-500" id="q3">
+                    <label>訓練有保持 RPE 7–8 不練爆嗎？</label>
+                </div>
+                <div class="flex items-center gap-3">
+                    <input type="checkbox" class="w-5 h-5 accent-blue-500" id="q4">
+                    <label>睡前鼻腔沖洗有做到至少 5 天嗎？</label>
+                </div>
+                <div class="flex items-center gap-3">
+                    <input type="checkbox" class="w-5 h-5 accent-blue-500" id="q5">
+                    <label>抽菸量是否比上週下降至少 1 根？</label>
+                </div>
+                <div class="pt-4 flex justify-end gap-3">
+                    <button type="button" onclick="closeModal()" class="text-slate-400 hover:text-white">關閉</button>
+                    <button type="button" onclick="saveReview()" class="bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2 rounded">完成檢查</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        // --- 資料結構 ---
+        const tasksData = {
+            morning: {
+                title: "🌅 早上起床儀式",
+                items: [
+                    { id: "m1", text: "鬧鐘響 1 分鐘內坐起 (不賴床)" },
+                    { id: "m2", text: "鼻呼吸 + 深呼吸 6–8 次" },
+                    { id: "m3", text: "明亮處光照 3–10 分鐘" },
+                    { id: "m4", text: "喝 300–500 ml 溫水" },
+                    { id: "m5", text: "空腹吃益生菌" }
+                ]
+            },
+            training: {
+                title: "💪 晚間流程 (訓練日)",
+                condition: "training",
+                items: [
+                    { id: "t1", text: "18:30 輕食 (香蕉/優格/蛋)" },
+                    { id: "t2", text: "19:00 重訓 RPE 7–8 (不練爆)" },
+                    { id: "t3", text: "20:00 冷卻：慢走+伸展" },
+                    { id: "t4", text: "洗澡 + 最後 30s 涼水沖頭頸" },
+                    { id: "t5", text: "晚餐/補餐 (7分飽)" },
+                    { id: "t6", text: "補充品: 瑪卡 (訓練前)" } 
+                ]
+            },
+            rest: {
+                title: "🍃 晚間流程 (休息日)",
+                condition: "rest",
+                items: [
+                    { id: "r1", text: "白天散步 20–30 分鐘" },
+                    { id: "r2", text: "晚餐避免過量/油炸" },
+                    { id: "r3", text: "22:00 放鬆活動 (劇/澡/按)" },
+                    { id: "r4", text: "23:00 固定上床 (非常重要)" }
+                ]
+            },
+            night: {
+                title: "🌙 睡前準備 (降速模式)",
+                items: [
+                    { id: "n1", text: "午/晚餐後吃魚油" },
+                    { id: "n2", text: "21:30 補充微量元素 (鈣+鎂/鋅)" },
+                    { id: "n3", text: "22:00 燈光調暗、不看刺激內容" },
+                    { id: "n4", text: "22:30 呼吸練習 (4-7-8 x4)" },
+                    { id: "n5", text: "鼻腔沖洗 (必做)" },
+                    { id: "n6", text: "環境檢查 (溫濕度/枕頭/通風)" },
+                    { id: "n7", text: "23:00 準時躺平" }
+                ]
+            }
+        };
+
+        // --- 初始化與狀態管理 ---
+        let currentDate = new Date().toISOString().split('T')[0];
+        let appState = JSON.parse(localStorage.getItem('habit_tracker_' + currentDate)) || {
+            checked: [],
+            isTraining: true, // 預設訓練日
+            smokeCount: 0
+        };
+
+        // 日期顯示
+        const days = ['週日', '週一', '週二', '週三', '週四', '週五', '週六'];
+        document.getElementById('currentDateDisplay').textContent = `${currentDate} ${days[new Date().getDay()]}`;
+
+        // 鋅/鈣鎂 輪替邏輯 (簡單用日期單雙數判斷)
+        const dayOfMonth = new Date().getDate();
+        const supplementText = (dayOfMonth % 2 === 0) ? "今日吃：鋅 (Zinc)" : "今日吃：鈣 + 鎂";
+        document.getElementById('supplementTip').textContent = supplementText;
+
+        // 恢復 UI 狀態
+        document.getElementById('toggleTraining').checked = appState.isTraining;
+        document.getElementById('smokeCount').innerText = appState.smokeCount;
+        
+        // CSS 修正 Toggle 顏色
+        const styleToggle = document.createElement('style');
+        styleToggle.innerHTML = `#toggleTraining:checked { right: 0; border-color: #10b981; } #toggleTraining:checked + .toggle-label { background-color: #10b981; }`;
+        document.head.appendChild(styleToggle);
+
+
+        // --- 渲染函數 ---
+        function renderTasks() {
+            const container = document.getElementById('taskList');
+            container.innerHTML = '';
+
+            Object.keys(tasksData).forEach(key => {
+                const group = tasksData[key];
+                
+                // 判斷顯示訓練或休息
+                if (group.condition) {
+                    if (group.condition === 'training' && !appState.isTraining) return;
+                    if (group.condition === 'rest' && appState.isTraining) return;
+                }
+
+                const section = document.createElement('section');
+                section.className = "glass-panel rounded-xl p-5";
+                
+                let html = `<h2 class="text-lg font-semibold mb-4 text-emerald-300 border-b border-slate-600 pb-2">${group.title}</h2><div class="space-y-3">`;
+                
+                group.items.forEach(item => {
+                    const isChecked = appState.checked.includes(item.id);
+                    // 動態修改文字 (補充品)
+                    let displayText = item.text;
+                    if(item.id === 'n2') displayText = `21:30 ${supplementText}`;
+
+                    html += `
+                    <label class="checkbox-wrapper flex items-center gap-4 cursor-pointer hover:bg-slate-800 p-2 rounded transition">
+                        <div class="relative">
+                            <input type="checkbox" class="sr-only" onchange="toggleTask('${item.id}')" ${isChecked ? 'checked' : ''}>
+                            <div class="w-6 h-6 border-2 border-slate-500 rounded flex items-center justify-center transition-colors">
+                                <i class="fas fa-check text-white opacity-0 text-xs"></i>
+                            </div>
+                        </div>
+                        <span class="${isChecked ? 'text-slate-500 line-through' : 'text-slate-200'}">${displayText}</span>
+                    </label>
+                    `;
+                });
+                
+                html += `</div>`;
+                section.innerHTML = html;
+                container.appendChild(section);
+            });
+            updateProgress();
+        }
+
+        // --- 互動邏輯 ---
+        function toggleTask(id) {
+            if (appState.checked.includes(id)) {
+                appState.checked = appState.checked.filter(i => i !== id);
+            } else {
+                appState.checked.push(id);
+            }
+            saveState();
+            renderTasks(); // 重繪以更新樣式
+        }
+
+        function adjustSmoke(amount) {
+            let count = parseInt(appState.smokeCount) + amount;
+            if (count < 0) count = 0;
+            appState.smokeCount = count;
+            document.getElementById('smokeCount').innerText = count;
+            saveState();
+        }
+
+        document.getElementById('toggleTraining').addEventListener('change', (e) => {
+            appState.isTraining = e.target.checked;
+            saveState();
+            renderTasks();
+        });
+
+        function updateProgress() {
+            // 計算總任務數 (根據當前模式)
+            let total = 0;
+            Object.keys(tasksData).forEach(key => {
+                const group = tasksData[key];
+                if (group.condition === 'training' && !appState.isTraining) return;
+                if (group.condition === 'rest' && appState.isTraining) return;
+                total += group.items.length;
+            });
+
+            const completed = appState.checked.length;
+            const percent = total === 0 ? 0 : Math.round((completed / total) * 100);
+
+            // 更新 UI
+            const circle = document.getElementById('progressRing');
+            const radius = circle.r.baseVal.value;
+            const circumference = radius * 2 * Math.PI;
+            const offset = circumference - (percent / 100) * circumference;
+            
+            circle.style.strokeDashoffset = offset;
+            document.getElementById('percentageDisplay').textContent = `${percent}%`;
+
+            // 存檔
+            saveState();
+        }
+
+        function saveState() {
+            localStorage.setItem('habit_tracker_' + currentDate, JSON.stringify(appState));
+        }
+
+        function resetData() {
+            if(confirm("確定要清空今日紀錄嗎？")) {
+                appState.checked = [];
+                appState.smokeCount = 0;
+                saveState();
+                location.reload();
+            }
+        }
+
+        // --- 週檢核邏輯 ---
+        function openWeeklyReview() {
+            document.getElementById('reviewModal').classList.remove('hidden');
+        }
+        function closeModal() {
+            document.getElementById('reviewModal').classList.add('hidden');
+        }
+        function saveReview() {
+            const inputs = document.querySelectorAll('#weeklyForm input[type="checkbox"]');
+            let score = 0;
+            inputs.forEach(i => { if(i.checked) score++; });
+            
+            const message = score >= 3 ? 
+                "太棒了！你完成了 " + score + "/5 項指標，你正在進步！" : 
+                "別灰心，只要達成 " + score + "/5 項。不需要完美，下週繼續加油！";
+            
+            alert(message);
+            closeModal();
+            // 這裡可以擴充將週紀錄存入 LocalStorage
+        }
+
+        // 啟動
+        renderTasks();
+
+    </script>
+</body>
+</html>
